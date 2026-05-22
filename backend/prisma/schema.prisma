@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  name           String
+  passwordHash   String
+  avatarSeed     String          @default("")
+  createdAt      DateTime        @default(now())
+  ratings        Rating[]
+  bookmarks      SceneBookmark[]
+  createdParties WatchParty[]    @relation("PartyCreator")
+  memberships    PartyMember[]
+  votes          PartyVote[]
+}
+
+model Movie {
+  id            String          @id @default(uuid())
+  title         String
+  year          Int
+  genre         String
+  director      String
+  plot          String          @db.Text
+  posterUrl     String          @default("")
+  runtime       Int             @default(0)
+  plotRadar     Json            @default("{}")
+  streamingOn   Json            @default("[]")
+  createdAt     DateTime        @default(now())
+  ratings       Rating[]
+  bookmarks     SceneBookmark[]
+  partyVotes    PartyVote[]
+  selectedBy    WatchParty[]    @relation("SelectedMovie")
+}
+
+model Rating {
+  id        String   @id @default(uuid())
+  score     Int
+  mood      String?
+  review    String?  @db.Text
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId   String
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+}
+
+model SceneBookmark {
+  id        String   @id @default(uuid())
+  timestamp String
+  note      String   @db.Text
+  tags      Json     @default("[]")
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId   String
+  movie     Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+}
+
+model WatchParty {
+  id              String        @id @default(uuid())
+  name            String
+  scheduledAt     DateTime?
+  status          String        @default("planning")
+  createdAt       DateTime      @default(now())
+  creatorId       String
+  creator         User          @relation("PartyCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  selectedMovieId String?
+  selectedMovie   Movie?        @relation("SelectedMovie", fields: [selectedMovieId], references: [id])
+  members         PartyMember[]
+  votes           PartyVote[]
+}
+
+model PartyMember {
+  id           String     @id @default(uuid())
+  joinedAt     DateTime   @default(now())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchPartyId String
+  watchParty   WatchParty @relation(fields: [watchPartyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, watchPartyId])
+}
+
+model PartyVote {
+  id           String     @id @default(uuid())
+  createdAt    DateTime   @default(now())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchPartyId String
+  watchParty   WatchParty @relation(fields: [watchPartyId], references: [id], onDelete: Cascade)
+  movieId      String
+  movie        Movie      @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, watchPartyId, movieId])
+}
